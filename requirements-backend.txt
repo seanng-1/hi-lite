@@ -13,6 +13,9 @@ av>=11,<19
 pandas
 openpyxl
 python-dotenv
+# Used directly by audio peak detection; already installed by moviepy,
+# faster-whisper and pandas, so this adds nothing to backend.exe.
+numpy
 
 # NOTE: g4f is deliberately absent and must never be added here (or to any
 # other requirements file) - it must never install automatically with

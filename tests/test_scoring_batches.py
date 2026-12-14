@@ -183,7 +183,9 @@ class BoundedScoring(unittest.TestCase):
             self.assertEqual(len(payload["highlights"]), 170)
             self.assertEqual(payload["validation"]["batch_count"], 3)
             self.assertTrue(payload["cache"]["complete"])
-            self.assertEqual(payload["cache"]["identity"]["prompt_version"], "2-batched")
+            self.assertEqual(payload["cache"]["identity"]["prompt_version"], scoring.SCORING_PROMPT_VERSION)
+            # A backend without raw completions keeps per-line scoring.
+            self.assertEqual(payload["moments"], [])
 
 
 if __name__ == "__main__":
