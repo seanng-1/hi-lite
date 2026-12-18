@@ -238,6 +238,28 @@ class AudioPeaks(Quiet):
         self.assertEqual(audio_peaks.detect_peaks(np.full(400, -20.0)), [])
         self.assertEqual(audio_peaks.detect_peaks([]), [])
 
+    def test_quiet_start_or_end_is_not_a_peak(self):
+        # A fade-in or a silent last frame must not drag the baseline down
+        # and turn ordinary audio near the ends into a full-strength peak.
+        steady = np.full(800, -25.0)
+        quiet_start = np.concatenate([np.full(2, -60.0), steady])
+        quiet_end = np.concatenate([steady, np.full(2, -200.0)])
+        self.assertEqual(audio_peaks.detect_peaks(quiet_start), [])
+        self.assertEqual(audio_peaks.detect_peaks(quiet_end), [])
+
+    def test_spike_near_either_end_keeps_its_real_size(self):
+        level = np.full(800, -30.0)
+        level[0:2] = -60.0                    # fade-in
+        level[8:16] = -12.0                   # shout at 2-4 s, 18 dB up
+        level[780:788] = -12.0                # shout 3-5 s before the end
+        level[798:800] = -200.0               # digital silence at the end
+        peaks = audio_peaks.detect_peaks(level, frame_seconds=0.25)
+        self.assertEqual(len(peaks), 2)
+        self.assertAlmostEqual(peaks[0]["time"], 3.0, delta=1.5)
+        self.assertAlmostEqual(peaks[1]["time"], 196.0, delta=1.5)
+        for peak in peaks:
+            self.assertAlmostEqual(peak["excess_db"], 18.0, delta=2.0)
+
     def test_transcript_lines_near_peaks_are_marked(self):
         segments = records(5)
         strengths = moments.segment_peak_strengths(segments, [{"time": 7.5, "strength": 0.8}])

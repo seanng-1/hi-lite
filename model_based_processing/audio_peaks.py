@@ -20,7 +20,7 @@ import numpy as np
 
 PEAKS_FILENAME = "audio_peaks.json"
 # Bump when detection settings or output meaning change, so caches miss.
-DETECTOR_VERSION = "1"
+DETECTOR_VERSION = "2"
 
 SAMPLE_RATE = 8000          # plenty for loudness; keeps decoding cheap
 FRAME_SECONDS = 0.25        # loudness resolution
@@ -93,14 +93,22 @@ def _moving_average(values, width):
 
 
 def _rolling_median(values, width):
+    """
+    Centred rolling median. Windows at the start and end shrink to the frames
+    that exist: repeating the edge frame instead would let a quiet first or
+    last frame (a fade-in, digital silence) fill half the window, drag the
+    baseline down and make ordinary audio there look like a huge spike.
+    """
+    values = np.asarray(values, dtype=np.float64)
     if len(values) == 0:
         return values.copy()
     width = max(1, min(width, len(values)))
-    padded = np.pad(values, (width // 2, width - 1 - width // 2), mode="edge")
+    padded = np.pad(values, (width // 2, width - 1 - width // 2), constant_values=np.nan)
     windows = np.lib.stride_tricks.sliding_window_view(padded, width)
     # Median of a coarser grid is plenty for a 30 s baseline and much cheaper.
+    # The grid step is at most half the window, so every window keeps real frames.
     step = max(1, width // 15)
-    return np.median(windows[:, ::step], axis=1)
+    return np.nanmedian(windows[:, ::step], axis=1)
 
 
 def detect_peaks(loudness_db, frame_seconds=FRAME_SECONDS):
