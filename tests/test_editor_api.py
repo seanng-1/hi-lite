@@ -50,13 +50,16 @@ class EditorAPI(unittest.TestCase):
         return result.json['document']
 
     def wait(self, task):
+        # The job publishes its final status a moment before its thread
+        # releases workspace admission, so wait for both. A leaked admission
+        # still fails here.
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             response = self.client.get(self.prefix + '/api/processing-status/' + task)
-            if response.json['status'] in ('complete', 'error', 'cancelled'):
+            if response.json['status'] in ('complete', 'error', 'cancelled') and self.backend._workspace_owner is None:
                 return response.json
             time.sleep(.02)
-        self.fail('Job did not finish')
+        self.fail(f'Job did not finish and release the workspace: {response.json}')
 
     def test_edit_preview_does_not_mutate_transcript_and_saved_state_reopens(self):
         document = self.document()

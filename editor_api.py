@@ -207,7 +207,8 @@ def register_editor_api(app, backend):
                                                    message='Scoring the recording in bounded batches...')
                 if not b['run_scoring_subprocess'](task, instructions, settings, scoring_backend.name):
                     return
-                identity = b['llm_scoring'].score_cache_identity(transcript, instructions, scoring_backend)
+                identity = b['llm_scoring'].score_cache_identity(transcript, instructions, scoring_backend,
+                                                                    audio_peaks=settings.get('audio_peaks'))
                 scored = b['llm_scoring'].load_score_cache(Path(paths()['MANIFEST_DIR']) / 'sorted_segments.json', transcript,
                                                           identity, require_complete=False)
             candidates = candidate_groups(transcript, scored_records=scored, **options)

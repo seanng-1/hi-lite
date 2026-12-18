@@ -26,7 +26,10 @@ Whisper model (~500 MB) downloads automatically.
    <img width="1909" height="943" alt="Clip selection" src="https://github.com/user-attachments/assets/366961f6-7b86-49f6-8ba5-76ceb036768d" />
 3. **Select** clips manually — fully offline — or hit **Auto-Generate** to have an LLM
    score every segment against your own criteria ("clutch rounds and funny moments
-   only"). Scoring runs on a local model or your own API account; see
+   only"). The model proposes whole moments (setup through payoff), then ranks
+   moments from across a long recording together so scores are comparable. Loud
+   reactions found in the audio can steer it toward spikes worth a look (toggle:
+   **Use audio peaks**). Scoring runs on a local model or your own API account; see
    [Auto-Generate setup](#auto-generate-setup)
    <img width="1914" height="947" alt="Auto-generate" src="https://github.com/user-attachments/assets/9022393a-3fa0-4346-a47a-f9ce59609478" />
 4. **Edit and export** — open the transcript editor to trim, split, combine or reorder
@@ -107,7 +110,7 @@ arcade footage and runs it through the production cut/crop/caption exporter.
 | Upload, transcribe, cut clips, review, select manually, export | Nothing |
 | First transcription after install | One-time Whisper model download from Hugging Face (~500 MB) |
 | Auto-Generate with a **local model** | Nothing — scoring runs on your own machine |
-| Auto-Generate with an **API backend** | The transcript text of your video, sent to the provider **you** configured with your own key |
+| Auto-Generate with an **API backend** | The transcript text of your video, sent to the provider **you** configured with your own key. With **Use audio peaks** on, lines near a loud moment carry a short `[LOUD 0.8]` mark; the audio itself is analysed on your machine and never sent |
 
 Your video and audio files are never uploaded, under any feature. Transcription happens
 on your own CPU/GPU via faster-whisper. The in-app AI Settings panel always shows which
@@ -170,6 +173,7 @@ Windows packaging.
 | `HI_LITE_LLM_BACKEND` | auto | Force the Auto-Generate backend: `local` or `api` |
 | `HI_LITE_LLM_BASE_URL` / `HI_LITE_LLM_API_KEY` / `HI_LITE_LLM_MODEL` | OpenAI / — / `gpt-4o-mini` | API backend settings (also editable in-app) |
 | `HI_LITE_LLM_LOCAL_URL` / `HI_LITE_LLM_LOCAL_MODEL` | `http://127.0.0.1:11434` / `qwen2.5:7b-instruct` | Local backend settings |
+| `HI_LITE_AUDIO_PEAKS` | `1` | Use loud moments in the audio to steer Auto-Generate (`0` turns it off; also a checkbox in the app) |
 
 ## Contributing
 

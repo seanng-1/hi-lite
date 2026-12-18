@@ -1,0 +1,99 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-backend.txt
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      # Same dependency set as the packaged backend, so tests see what ships.
+      - name: Install Python deps
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements-backend.txt
+
+      - name: Unit tests
+        env:
+          HI_LITE_DATA_DIR: ${{ runner.temp }}/hi-lite-data
+          WHISPER_MODEL: tiny
+        run: python -m unittest discover -s tests -v
+
+      - name: API and manifest contracts
+        env:
+          HI_LITE_DATA_DIR: ${{ runner.temp }}/hi-lite-contracts
+        run: python verify-app-flow.py --contracts
+
+  web:
+    name: Web UI tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web deps
+        working-directory: web
+        run: npm ci
+
+      - name: Project state checks
+        working-directory: web
+        run: npm run test:projects
+
+      - name: DOM and API checks
+        working-directory: web
+        run: npm run test:dom
+
+  electron:
+    name: Electron tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+
+      - name: Install electron deps
+        working-directory: electron
+        env:
+          # The tests only exercise compiled TypeScript; skip the Electron binary.
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm ci
+
+      - name: Electron unit tests
+        working-directory: electron
+        run: npm test

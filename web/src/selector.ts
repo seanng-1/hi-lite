@@ -937,6 +937,8 @@ interface Segment {
             </div>
             <label class="rescore-control"><input type="checkbox" id="rescoreCheck"> Re-run AI scoring</label>
             <p class="field-help">Otherwise, scores from the same instructions are reused.</p>
+            <label class="rescore-control"><input type="checkbox" id="audioPeaksCheck" checked> Use audio peaks</label>
+            <p class="field-help" id="audioPeaksHelp">Loud moments in the audio (shouts, cheers, big reactions) help pick clips. Useful for gameplay. Changing this re-runs scoring.</p>
             <div class="context-actions">
               <button id="previewBtn">Selection Statistics</button>
               <button id="resetSettingsBtn">Reset Threshold</button>
@@ -1014,6 +1016,8 @@ interface Segment {
     const llmSaveBtn = document.getElementById("llmSaveBtn") as HTMLButtonElement;
     const llmTestBtn = document.getElementById("llmTestBtn") as HTMLButtonElement;
     const llmTestResult = document.getElementById("llmTestResult")!;
+    const audioPeaksCheck = document.getElementById("audioPeaksCheck") as HTMLInputElement;
+    let audioPeaksSaving = false;
 
     const savedState = projects.active?.state || {};
     const savedSelection = Array.isArray(savedState.selected_ids) ? savedState.selected_ids : [];
@@ -1085,6 +1089,7 @@ interface Segment {
         savedProviderValues = nextSaved;
         updateProviderForm();
         llmApiKey.placeholder = s.has_api_key ? "(saved - enter a new key to replace)" : "";
+        if (!audioPeaksSaving) audioPeaksCheck.checked = s.audio_peaks !== false;
 
         llmAvailable = !!s.resolved_backend;
         setAutoGenerateEnabled(llmAvailable);
@@ -1113,6 +1118,30 @@ interface Segment {
       }
       updateProviderSummary();
     }
+
+    // Saved server-side with the AI settings so the scoring job and cache use
+    // the same value; it does not touch the unsaved provider form.
+    audioPeaksCheck.addEventListener("change", async () => {
+      const wanted = audioPeaksCheck.checked;
+      audioPeaksSaving = true;
+      audioPeaksCheck.disabled = true;
+      try {
+        const response = await fetch("/api/llm-settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audio_peaks: wanted })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.status !== "ok") throw new Error(result.message || "Could not save the audio peaks setting.");
+        activity.clearError("Audio peaks");
+      } catch (err) {
+        audioPeaksCheck.checked = !wanted;
+        activity.error("Audio peaks", err instanceof Error ? err.message : "Could not save the audio peaks setting.", "Check the backend connection and try again.");
+      } finally {
+        audioPeaksSaving = false;
+        audioPeaksCheck.disabled = false;
+      }
+    });
 
     llmSettingsToggle.addEventListener("click", () => {
       const isOpen = llmSettingsPanel.style.display !== "none";

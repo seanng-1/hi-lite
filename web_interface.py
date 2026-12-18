@@ -1060,6 +1060,18 @@ def run_scoring_subprocess(task_id, instructions, settings=None, backend_name=No
         for key in ("base_url", "api_key", "model", "local_url", "local_model"):
             child_env["HI_LITE_LLM_" + key.upper()] = settings[key] or ""
         child_env["HI_LITE_LLM_BACKEND"] = backend_name
+        if isinstance(settings.get("audio_peaks"), bool):
+            child_env["HI_LITE_AUDIO_PEAKS"] = "1" if settings["audio_peaks"] else "0"
+
+    # Audio peaks need the source media; scoring still runs without it.
+    if llm_scoring.audio_peaks_enabled(settings):
+        try:
+            with SOURCE_LOCK:
+                source_path, _ = resolve_source(MANIFEST_DIR, _paths['UPLOAD_FOLDER'])
+        except (OSError, ValueError):
+            source_path = None
+        if source_path is not None:
+            args += ["--source", str(source_path)]
 
     if getattr(sys, 'frozen', False):
         cmd = [sys.executable, "--score-highlights"] + args
@@ -1165,8 +1177,9 @@ def build_highlight_reel(min_score, sort_chronological, instructions, highlights
         # Sort by the manifest clip's actual start, not the LLM-reported time
         pairs.sort(key=lambda p: p[1].get("start", 0))
     else:
-        # Sort by score (highest first)
-        pairs.sort(key=lambda p: p[0]["score"], reverse=True)
+        # Highest score first. Every line of a moment shares its score, so the
+        # chronological tie-break keeps each moment's lines together and in order.
+        pairs.sort(key=lambda p: (-p[0]["score"], p[1].get("start", 0)))
 
     # All modern exports share the same source-range renderer.
     try:
@@ -1314,7 +1327,8 @@ def auto_generate_async(task_id, min_score, sort_chronological, instructions, re
         segments = current_scoring_segments()
         settings = llm_scoring.get_llm_settings()
         backend = llm_scoring.get_backend(settings=settings)
-        identity = llm_scoring.score_cache_identity(segments, instructions, backend)
+        identity = llm_scoring.score_cache_identity(segments, instructions, backend,
+                                                    audio_peaks=settings.get("audio_peaks"))
         sorted_path = os.path.join(MANIFEST_DIR, "sorted_segments.json")
         highlights = None
         if not rescore:
@@ -1446,6 +1460,7 @@ def get_llm_settings():
         "local_url": settings["local_url"],
         "local_model": settings["local_model"],
         "local_available": local_available,
+        "audio_peaks": settings["audio_peaks"],
     })
 
 
@@ -1471,6 +1486,12 @@ def save_llm_settings():
     if data.get("clear_api_key"):
         config.pop("api_key", None)
 
+    if "audio_peaks" in data:
+        if type(data["audio_peaks"]) is not bool:
+            return jsonify({"status": "error",
+                            "message": "audio_peaks must be true or false."}), 400
+        config["audio_peaks"] = data["audio_peaks"]
+
     backend = config.get("backend")
     if backend and backend not in ("local", "api", "g4f"):
         return jsonify({"status": "error",
@@ -1490,6 +1511,7 @@ def save_llm_settings():
         "resolved_backend": resolved,
         "has_api_key": bool(settings["api_key"]),
         "local_available": local_available,
+        "audio_peaks": settings["audio_peaks"],
     })
 
 
@@ -1903,10 +1925,12 @@ if __name__ == "__main__":
         parser.add_argument("--transcript", default=os.path.join(MANIFEST_DIR, "transcription.json"))
         parser.add_argument("--output-dir", default=MANIFEST_DIR)
         parser.add_argument("--instructions", required=True)
+        parser.add_argument("--source", default=None)
         score_args = parser.parse_args()
 
         ok = scoring.run_scoring(
-            score_args.transcript, score_args.output_dir, score_args.instructions
+            score_args.transcript, score_args.output_dir, score_args.instructions,
+            score_args.source
         )
         sys.exit(0 if ok else 1)
 

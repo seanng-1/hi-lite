@@ -25,6 +25,7 @@ hiddenimports = [
     'project_store', 'edit_model', 'editor_api', 'media_editor', 'desktop_sources',
     # AI scoring invoked via `backend.exe --score-highlights`
     'model_based_processing', 'model_based_processing.scoring',
+    'model_based_processing.moments', 'model_based_processing.audio_peaks',
 ]
 
 datas = []

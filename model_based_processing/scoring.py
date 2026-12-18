@@ -50,6 +50,13 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
+# Sibling modules: package import when frozen/imported, plain import when this
+# file runs as a script from model_based_processing/.
+try:
+    from model_based_processing import moments as moment_planner
+except ImportError:  # pragma: no cover - script mode
+    import moments as moment_planner  # type: ignore
+
 # Load .env if available
 try:
     from dotenv import load_dotenv  # type: ignore
@@ -131,7 +138,25 @@ def get_llm_settings() -> Dict:
         "model": _setting("HI_LITE_LLM_MODEL", "model", DEFAULT_API_MODEL),
         "local_url": _setting("HI_LITE_LLM_LOCAL_URL", "local_url", DEFAULT_LOCAL_URL),
         "local_model": _setting("HI_LITE_LLM_LOCAL_MODEL", "local_model", DEFAULT_LOCAL_MODEL),
+        "audio_peaks": _audio_peaks_setting(),
     }
+
+
+def _audio_peaks_setting() -> bool:
+    """Audio peak detection: HI_LITE_AUDIO_PEAKS wins, then llm_config.json, then on."""
+    value = os.environ.get("HI_LITE_AUDIO_PEAKS")
+    if value is None or not value.strip():
+        value = load_config_file().get("audio_peaks", True)
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() not in ("0", "false", "no", "off")
+
+
+def audio_peaks_enabled(settings: Optional[Dict] = None) -> bool:
+    """Use the request's pinned settings when they carry the flag."""
+    if isinstance(settings, dict) and isinstance(settings.get("audio_peaks"), bool):
+        return settings["audio_peaks"]
+    return _audio_peaks_setting()
 
 
 # ---------------------------------------------------------------------------
@@ -139,7 +164,7 @@ def get_llm_settings() -> Dict:
 # ---------------------------------------------------------------------------
 
 # Bump this when the scoring prompt/response semantics intentionally change.
-SCORING_PROMPT_VERSION = "2-batched"
+SCORING_PROMPT_VERSION = "3-moments"
 
 
 def _append_endpoint_path(base_url: str, path: str) -> str:
@@ -192,8 +217,11 @@ def transcript_digest(segments: List[Dict]) -> str:
                            category="parse") from None
 
 
-def score_cache_identity(segments, instructions, backend) -> Dict:
-    """Use the resolved backend's request fields; never serialize settings/keys."""
+def score_cache_identity(segments, instructions, backend, audio_peaks=None) -> Dict:
+    """Use the resolved backend's request fields; never serialize settings/keys.
+
+    audio_peaks is the request's audio-peak setting; None reads the current one.
+    """
     criteria = (instructions or "").strip()
     if not criteria:
         raise ScoringError("Highlight instructions are required.", category="config")
@@ -210,6 +238,7 @@ def score_cache_identity(segments, instructions, backend) -> Dict:
                                      if isinstance(base_url, str) else True),
         "model": model if isinstance(model, str) and model else None,
         "prompt_version": SCORING_PROMPT_VERSION,
+        "audio_peaks": bool(audio_peaks_enabled() if audio_peaks is None else audio_peaks),
     }
 
 
@@ -501,6 +530,9 @@ class ScoringBackend:
     """Scores transcript segments. Implementations raise ScoringError on failure."""
 
     name = "base"
+    # Backends that offer a raw complete(prompt, accept) set this to True and get
+    # the two-pass moment picker; anything else keeps the per-line score() path.
+    supports_moments = False
 
     def score(self, segments: List[Dict], transcript: str, instructions: str) -> List[Dict]:
         """
@@ -578,6 +610,7 @@ class _OpenAICompatibleBackend(ScoringBackend):
     model: str
     api_key: Optional[str] = None
     timeout: int = 120
+    supports_moments = True
 
     def score(self, segments, transcript, instructions):
         prompt = build_prompt(transcript, instructions)
@@ -603,6 +636,12 @@ class _OpenAICompatibleBackend(ScoringBackend):
         report_validation(result)
         print(f"+ Scoring {result.validation['status']} with {self.model} in {time.time() - t0:.1f}s")
         return result
+
+    def complete(self, prompt, accept=None):
+        """One raw chat completion; the moment picker owns parsing and retries."""
+        print(f"Trying {self.model} via {self.name} backend...")
+        return _chat_completion(self.base_url, self.model, prompt,
+                                api_key=self.api_key, timeout=self.timeout)
 
 
 class APIBackend(_OpenAICompatibleBackend):
@@ -662,6 +701,7 @@ class G4FBackend(ScoringBackend):
     """
 
     name = "g4f"
+    supports_moments = True
 
     def __init__(self):
         try:
@@ -737,6 +777,26 @@ class G4FBackend(ScoringBackend):
                 print(f"Failed with {model}" + (f" via {provider_name}" if provider_name else "") + f": {e}")
                 continue
 
+        raise ScoringError(
+            "All g4f providers failed. g4f failures are routine and not "
+            "supported; configure the local or api backend for reliable scoring.",
+            category="api")
+
+    def complete(self, prompt, accept=None):
+        """First provider reply that `accept` likes (any non-empty reply without it)."""
+        for model in ("gpt-4o-mini", "gpt-4o", "deepseek-v3", "llama-3.3-70b"):
+            try:
+                print(f"Trying {model} (auto provider)...")
+
+                def _call():
+                    return self.client.chat.completions.create(
+                        model=model, messages=[{"role": "user", "content": prompt}])
+
+                text = _run_with_timeout(_call, timeout_seconds=60).choices[0].message.content
+                if text and (accept is None or accept(text)):
+                    return text
+            except Exception as e:
+                print(f"Failed with {model}: {e}")
         raise ScoringError(
             "All g4f providers failed. g4f failures are routine and not "
             "supported; configure the local or api backend for reliable scoring.",
@@ -964,11 +1024,191 @@ def score_in_batches(backend, segments, instructions, max_segments=80, max_chars
     return result
 
 
-def run_scoring(transcript_path: str, output_dir: str, instructions: str) -> bool:
+class _MomentProposer:
+    """
+    Pass 1 of the moment picker, shaped like a backend so score_in_batches
+    keeps owning batching, fragments, partial coverage and diagnostics. Each
+    batch gets one moment-proposal request (plus the existing strict-format
+    retry); the reply is projected onto that batch's lines for validation.
+    """
+
+    def __init__(self, backend, segments, strengths):
+        self.backend = backend
+        self.name = backend.name
+        self.model = getattr(backend, "model", None)
+        self.segments = segments
+        self.index_of = {}
+        for position, segment in enumerate(segments):
+            sid = canonical_segment_id(segment.get("id")) if isinstance(segment, dict) else None
+            if sid is not None:
+                self.index_of.setdefault(sid, position)
+        self.strengths = strengths
+        self.candidates = []
+
+    def _ask(self, prompt):
+        accept = lambda text: moment_planner.extract_payload(text) is not None  # noqa: E731
+        payload = moment_planner.extract_payload(self.backend.complete(prompt, accept=accept))
+        if payload is None:
+            print("Response was not parseable JSON, retrying with strict format...")
+            payload = moment_planner.extract_payload(
+                self.backend.complete(prompt + STRICT_JSON_SUFFIX, accept=accept))
+        return payload
+
+    def score(self, batch, transcript, instructions):
+        transcript, marked = moment_planner.annotate_transcript(transcript, self.strengths)
+        payload = self._ask(moment_planner.build_moment_prompt(transcript, instructions, marked))
+        if payload is None:
+            raise ScoringError(
+                f"The model ({self.model}) did not return usable JSON moments. "
+                "A larger or more instruction-following model may be needed.",
+                category="parse")
+        kind, records = payload
+        if kind == "segments":
+            # Older per-line reply: keep its exact validation semantics.
+            result = enrich_results(records, batch)
+            self.candidates.extend(moment_planner.candidate_from_segment(r, self.index_of, self.segments)
+                                   for r in result)
+            return result
+        found, counts, examples = moment_planner.validate_moments(
+            records, batch, self.index_of, self.segments)
+        if records and not found:
+            raise ScoringError(
+                f"No usable moments remain after validation ({len(records)} records rejected).",
+                category="parse", diagnostics={
+                    "status": "unusable", "rejection_counts": counts,
+                    "rejection_examples": examples, "rejected_records": sum(counts.values())})
+        best = moment_planner.project_batch(found, batch)
+        per_line, seen = [], set()
+        for segment in batch:
+            sid = canonical_segment_id(segment["id"])
+            if sid in seen:
+                continue
+            seen.add(sid)
+            moment = best.get(self.index_of[sid])
+            per_line.append({
+                "segment_id": segment["id"],
+                "score": moment["score"] if moment else moment_planner.BASELINE_SCORE,
+                "reason": (f"{moment['title']}: {moment['reason']}" if moment
+                           else moment_planner.BASELINE_REASON)})
+        result = enrich_results(per_line, batch)
+        result.validation.update(rejection_counts=counts, rejection_examples=examples,
+                                 rejected_records=sum(counts.values()))
+        self.candidates.extend(found)
+        return result
+
+
+def _rank_together(backend, ranked, instructions):
+    """Pass 2: one request that puts candidates on a shared scale."""
+    accept = lambda text: moment_planner.extract_rerank(text) is not None  # noqa: E731
+    prompt = moment_planner.build_rerank_prompt(ranked, instructions)
+    records = moment_planner.extract_rerank(backend.complete(prompt, accept=accept))
+    if records is None:
+        print("Ranking response was not parseable JSON, retrying with strict format...")
+        records = moment_planner.extract_rerank(backend.complete(prompt + STRICT_JSON_SUFFIX, accept=accept))
+    if records is None:
+        raise ValueError("the model did not return usable JSON")
+    return moment_planner.apply_rerank(ranked, records)
+
+
+def pick_moments(backend, segments, instructions, peaks=None, max_segments=80, max_chars=16000):
+    """
+    Two-pass whole-moment picker. Pass 1 proposes moments per batch; when the
+    recording needed more than one batch, pass 2 ranks every candidate (plus
+    audio-peak seeds) together so scores are comparable across the video.
+    Returns per-line results (every line of a moment carries its score) with
+    the final moments on `.moments`. A failed ranking pass keeps first-pass
+    scores and says so in validation["rerank"] instead of failing the run.
+    """
+    instructions = (instructions or "").strip()
+    if not instructions:
+        raise ScoringError("Highlight instructions are required.", category="config")
+    strengths = moment_planner.segment_peak_strengths(segments, peaks) if peaks else {}
+    proposer = _MomentProposer(backend, segments, strengths)
+    first = score_in_batches(proposer, segments, instructions, max_segments, max_chars)
+    usable = {canonical_segment_id(r["segment_id"]): r for r in first}
+    allowed = {proposer.index_of[sid] for sid in usable}
+    line_ids = lambda c: [canonical_segment_id(segments[p]["id"])  # noqa: E731
+                          for p in range(c["start_index"], c["end_index"] + 1)]
+    candidates = []
+    for candidate in proposer.candidates:
+        if any(p in allowed for p in range(candidate["start_index"], candidate["end_index"] + 1)):
+            candidate["audio_peak"] = max([0.0] + [strengths.get(i, 0.0) for i in line_ids(candidate)])
+            candidates.append(candidate)
+
+    rerank, stats, seeds, pool = "not_needed", {"rejected": 0, "omitted": 0, "merged": 0}, [], candidates
+    if first.validation.get("batch_count", 1) > 1:
+        seeds = moment_planner.audio_seeds(peaks, segments, allowed, candidates)
+        for seed in seeds:
+            seed["score"] = max(usable[i]["score"] for i in line_ids(seed) if i in usable)
+        pool = candidates + seeds
+        if pool:
+            ordered = sorted(pool, key=lambda c: (-(c["score"] + c.get("audio_peak", 0.0)), c["start"]))
+            ranked = sorted(ordered[:moment_planner.MAX_RERANK_CANDIDATES], key=lambda c: c["start"])
+            for number, candidate in enumerate(ranked, 1):
+                candidate["key"] = f"C{number}"
+            rest = ordered[moment_planner.MAX_RERANK_CANDIDATES:]
+            print(f"Ranking {len(pool)} candidate moments across the whole video...")
+            try:
+                final, stats = _rank_together(backend, ranked, instructions)
+                floor = min(m["score"] for m in final if m.get("ranked"))
+                pool = final + moment_planner.cap_unranked(rest, floor)
+                rerank = "complete" if not stats["omitted"] and not rest else "partial"
+            except (ScoringError, ValueError) as error:
+                print(f"WARNING: Could not rank moments together ({error}); keeping first-pass scores.")
+                rerank = "failed"
+
+    moments = moment_planner.finalize(pool, segments, strengths,
+                                      audio_boost=moment_planner.AUDIO_BOOST if peaks else 0,
+                                      allowed_positions=allowed)
+    scores = {sid: (record["score"], record["reason"]) for sid, record in usable.items()}
+    for moment in moments:
+        for sid in moment["segment_ids"]:
+            reason = (moment["reason"] if moment["kind"] == "line"
+                      else f"{moment['title']}: {moment['reason']}")
+            scores[canonical_segment_id(sid)] = (moment["score"], reason)
+    records = [{"segment_id": usable[sid]["segment_id"], "score": score, "reason": reason}
+               for sid, (score, reason) in scores.items()]
+    result = enrich_results(records, segments)
+    validation = dict(first.validation)
+    validation.update({
+        "picker": "moments", "candidate_count": len(candidates), "moment_count": len(moments),
+        "rerank": rerank, "rerank_omitted": stats["omitted"], "rerank_rejected": stats["rejected"],
+        "merged_moments": stats["merged"],
+        "audio": {"peaks": len(peaks or []), "seeded": len(seeds),
+                  "boosted_moments": sum(1 for m in moments if m["audio_peak"] > 0)},
+    })
+    result.validation = validation
+    result.moments = moments
+    print(f"Moments: {len(moments)} from {len(candidates)} candidates (ranking: {rerank})")
+    return result
+
+
+def detect_audio_peaks(source_path: Optional[str], output_dir: str) -> List[Dict]:
+    """Loudness spikes for the source, or [] when unavailable. Never fails scoring."""
+    if not source_path:
+        return []
+    try:
+        try:
+            from model_based_processing import audio_peaks
+        except ImportError:  # pragma: no cover - script mode
+            import audio_peaks  # type: ignore
+        print("Detecting audio peaks...")
+        peaks = audio_peaks.load_or_detect(source_path, output_dir)
+        print(f"Audio peaks: {len(peaks)} found")
+        return peaks
+    except Exception as e:  # ffmpeg missing, unreadable source, numpy failure...
+        print(f"WARNING: Audio peak detection skipped: {str(e)[:200]}")
+        return []
+
+
+def run_scoring(transcript_path: str, output_dir: str, instructions: str,
+                source_path: Optional[str] = None) -> bool:
     """
     Score a transcription's segments with the configured backend and write
     scored_segments.json (by score) and sorted_segments.json (chronological,
     the file /api/auto-generate consumes) into output_dir.
+    source_path, when given and audio peaks are enabled, adds loudness spikes
+    as a signal for picking moments.
     Returns True on success. Progress prints are parsed by web_interface.
     """
     instructions = (instructions or "").strip()
@@ -986,10 +1226,17 @@ def run_scoring(transcript_path: str, output_dir: str, instructions: str) -> boo
     print("=" * 60)
 
     try:
-        backend = get_backend()
-        identity = score_cache_identity(segments, instructions, backend)
+        settings = get_llm_settings()
+        backend = get_backend(settings=settings)
+        use_audio = audio_peaks_enabled(settings)
+        identity = score_cache_identity(segments, instructions, backend, audio_peaks=use_audio)
         print(f"Using scoring backend: {backend.name}")
-        highlights = score_in_batches(backend, segments, instructions)
+        if getattr(backend, "supports_moments", False) is True and callable(getattr(backend, "complete", None)):
+            peaks = detect_audio_peaks(source_path, output_dir) if use_audio else []
+            highlights = pick_moments(backend, segments, instructions, peaks=peaks)
+        else:
+            # Backends without raw completions keep per-line scoring.
+            highlights = score_in_batches(backend, segments, instructions)
     except ScoringError as e:
         print(f"ERROR: {e}")
         if e.diagnostics:
@@ -1004,6 +1251,9 @@ def run_scoring(transcript_path: str, output_dir: str, instructions: str) -> boo
               "segment ids matched the transcript.")
         return False
 
+    for i, m in enumerate(sorted(getattr(highlights, "moments", []), key=lambda m: -m["score"])[:5], 1):
+        print(f"Moment {i}: score {m['score']}/10 | {m['start']:.2f}s-{m['end']:.2f}s | "
+              f"{len(m['segment_ids'])} lines | {m['title']}")
     print(f"\nTop {min(5, len(highlights))} highlights:")
     for i, h in enumerate(highlights[:5], 1):
         print(f"{i}. Segment {h['segment_id']} | score {h['score']}/10 | "
@@ -1018,6 +1268,7 @@ def run_scoring(transcript_path: str, output_dir: str, instructions: str) -> boo
         "cache": {"identity": identity, "complete": highlights.validation["status"] == "complete"},
         "validation": highlights.validation,
         "highlights": highlights,
+        "moments": getattr(highlights, "moments", []),
     }
     scored_path = os.path.join(output_dir, "scored_segments.json")
     sorted_payload = dict(payload)
@@ -1047,7 +1298,9 @@ if __name__ == "__main__":
                         help="Directory for scored_segments.json / sorted_segments.json")
     parser.add_argument("--instructions", required=True,
                         help="Description of what counts as a highlight (required)")
+    parser.add_argument("--source", default=None,
+                        help="Source video/audio, used for audio peak detection")
     args = parser.parse_args()
 
-    ok = run_scoring(args.transcript, args.output_dir, args.instructions)
+    ok = run_scoring(args.transcript, args.output_dir, args.instructions, args.source)
     sys.exit(0 if ok else 1)
