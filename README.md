@@ -1,109 +1,107 @@
+<div align="center">
+
+<img src="web/src/assets/Hi-Lite-Logo.png" alt="Hi-Lite logo" width="120">
+
 # Hi-Lite
 
-Turn long gameplay, podcasts or sports videos into a highlight reel. No account, no sign-up,
-and your video files never leave your computer.
+**Turn hours of footage into a highlight reel, right on your own computer.**
 
-Hi-Lite transcribes your video's commentary on-device (faster-whisper), saves it in
-a persistent project, and lets you edit transcript passages without changing the
-original recording. Source ranges are rendered only when you export. There is also an optional **Auto-Generate** feature that has an LLM score
-the clips for you, using a backend *you* choose: a model running on your own machine
-(fully offline), or an OpenAI-compatible API with your own key. See
-[What leaves your machine](#what-leaves-your-machine).
+Gameplay, podcasts, sports. No account, no sign-up, and your video never leaves your machine.
 
-<img width="1914" height="948" alt="Upload screen" src="https://github.com/user-attachments/assets/37dc3d62-dcc6-478a-b714-e511e22fbb68" />
+[**Download for Windows**](https://github.com/seanng-1/hi-lite/releases) ·
+[How it works](#how-it-works) ·
+[Privacy](#what-leaves-your-machine) ·
+[Contributing](CONTRIBUTING.md)
 
+</div>
 
-## Install (Windows)
+<img src="docs/images/workspace.png" alt="The Hi-Lite workspace: video preview, transcript, AI Highlights panel and source timeline, with a finished reel ready to download">
 
-Download the latest installer from [Releases](https://github.com/seanng-1/hi-lite/releases).
-No Python, Docker, or Whisper install needed — everything is bundled. On first use the
-Whisper model (~500 MB) downloads automatically.
+## Why Hi-Lite?
+
+- 🎯 **Find moments by what was said.** Skim a transcript instead of scrubbing through video.
+- ✨ **Or just describe them.** Ask for "clutch rounds and funny moments" and let AI pick the clips.
+- ✂️ **Edit video like text.** Trim, split and reorder passages. Your original is never touched.
+- 📱 **Export for anywhere.** 9:16, 16:9 or 1:1, with styled captions.
+- 🔒 **Private by default.** Transcription, editing and export all happen on your computer.
 
 ## How it works
 
-1. **Upload** a video — audio is extracted and transcribed locally with word-level timestamps
-2. **Review** — transcript passages previewed directly from the original recording
-   <img width="1909" height="943" alt="Clip selection" src="https://github.com/user-attachments/assets/366961f6-7b86-49f6-8ba5-76ceb036768d" />
-3. **Select** clips manually — fully offline — or hit **Auto-Generate** to have an LLM
-   score every segment against your own criteria ("clutch rounds and funny moments
-   only"). The model proposes whole moments (setup through payoff), then ranks
-   moments from across a long recording together so scores are comparable. Loud
-   reactions found in the audio can steer it toward spikes worth a look (toggle:
-   **Use audio peaks**). Scoring runs on a local model or your own API account; see
-   [Auto-Generate setup](#auto-generate-setup)
-   <img width="1914" height="947" alt="Auto-generate" src="https://github.com/user-attachments/assets/9022393a-3fa0-4346-a47a-f9ce59609478" />
-4. **Edit and export** — open the transcript editor to trim, split, combine or reorder
-   passages; undo/redo; edit captions; review cleanup and clip suggestions; then
-   export a reel or individual clips in original, 9:16, 16:9 or 1:1 framing
-   <img width="1911" height="945" alt="Export" src="https://github.com/user-attachments/assets/981f5132-50ee-49eb-a5fe-800cbf3921d0" />
+### 1. Import a recording
 
-## Persistent projects and transcript editing
+Pick a video. Hi-Lite transcribes it on your machine and splits it into timestamped passages.
 
-- **Projects** creates named recordings and opens recent work without retranscription.
-  Selections, transcript edits, caption text and export settings autosave locally.
-  Save conflicts do not overwrite changes from another window; retry failed saves
-  or explicitly reopen the saved version. Closing with unsaved changes warns you.
-- Each project has its own source, transcript, manifests and exports under
-  `HI_LITE_DATA_DIR/projects/<id>/`. An existing single-workspace recording appears
-  as **Previous recording** and is adopted in place, without moving media.
-- New imports create metadata, not thousands of intermediate video files. Older
-  clip-based workspaces remain readable. Command-line users can opt into eager
-  segment rendering with `python main.py video.mp4 --render-segments`.
-- **Open transcript editor** edits source-time ranges. Cuts never modify the source.
-  Split/trim/combine/reorder, caption edits and accepted cleanup suggestions support
-  undo/redo while the editor is open. Saved edits survive reopening the app.
-- Captions can be edited, styled, burned into video, or downloaded as SRT/VTT after
-  remapping through cuts. Crop controls set horizontal/vertical framing; individual
-  exports follow the edited clip groups.
-- Candidate generation lets you request a count, target length and category.
-  Offline suggestions are explicitly labeled **local heuristics**, not AI.
-  Opting into AI uses only your configured provider and scores the complete
-  transcript in bounded batches. Every result remains reviewable before replacing
-  your edit. The app may return fewer candidates when distinct passages are limited.
-- Cleanup proposes silence shortening and aligned filler-word cuts. Nothing is
-  removed until you accept a suggestion. Review transitions before exporting.
-- Background transcription, scoring and editor rendering can be cancelled. The
-  worker is stopped before another operation is admitted; incomplete exports are
-  removed rather than offered as finished files.
-- The Electron desktop app can **link an original** using its native picker instead
-  of copying the video. Keep it unchanged; **Relink original** can locate an unchanged
-  moved copy using content verification, without retranscribing. Browser uploads
-  continue to use managed copies.
+### 2. Pick your clips
 
-Source preview depends on the codecs supported by the browser; use H.264/AAC
-MP4 for the broadest compatibility. FFmpeg export can still read supported source
-formats that the browser cannot play. Rendering uses temporary media, including
-lossless audio, so allow free disk space for the selected footage.
+Read, play and tick the passages you want, then hit **Create Reel from Selected Clips**.
+This works fully offline, no AI needed.
 
-The original source is still required for source preview and new exports. Keep
-project folders and linked originals backed up together. Do not manually edit the
-project metadata or replace an original with different footage.
+<img src="docs/images/pick-clips.png" alt="Transcript passages with timestamps, checkboxes and Play buttons" width="520">
 
-### Faster editing and safe experiments
+### 3. Or let AI find them
 
-- **Search transcript** finds a literal word or phrase across the full source,
-  including passages removed from the edit. Match counts, highlights, and
-  Previous/Next navigation help you locate a moment and seek its paused preview.
-- **Keyboard shortcuts** are listed in the editor: Space/K plays or pauses,
-  J/L seeks five seconds, `/` or Ctrl/Command+F opens transcript search,
-  Delete removes selected sequence ranges, and Ctrl/Command+Z undoes.
-  Typing in input fields keeps normal text-editing behavior; shortcuts stop while
-  an operation is busy. Expand the help for the complete list.
-- **Export presets** apply ready-to-tweak Shorts, Landscape or Square framing
-  and caption settings. They do not export automatically. Review the crop before
-  rendering; Undo restores the previous settings.
-- **Checkpoints** save named versions of a project's selections, edits, captions,
-  candidates and settings. Restore first saves an automatic recovery checkpoint,
-  so trying another cut does not discard the current one. Restore requires the
-  same recording/transcript and a current project revision. Checkpoints do not
-  duplicate media or exports and are not a substitute for a full project backup.
-  Each project supports 50 checkpoints; delete an unused one explicitly if full.
+Describe what you're after and hit **Auto-Generate Highlight Reel**.
 
-For reproducible frames of **actual exported output**, see
-[`demos/README.md`](demos/README.md). The demo creates clearly labeled synthetic
-arcade footage and runs it through the production cut/crop/caption exporter.
+<img src="docs/images/describe-moments.png" alt="AI Highlights panel asking: What moments do you want to find?" width="300">
+
+Hi-Lite scores the recording against your description, using loud reactions as a hint, and
+builds a reel from the best moments. Here it kept 7 of 19:
+
+<img src="docs/images/reel-ready.png" alt="Activity bar: Ready! 7 of 19 highlights, with a Download Auto-Generated Reel button" width="700">
+
+This step needs a local model or your own API key. See [Auto-Generate setup](#auto-generate-setup).
+
+### 4. Polish and export
+
+Open the **transcript editor** to fine-tune the cut, edit captions and choose a crop. Then
+export one reel or separate clips.
+
+## Install (Windows)
+
+1. Download the latest installer from [Releases](https://github.com/seanng-1/hi-lite/releases).
+2. Run it and import a video.
+
+No Python, Docker or Whisper setup needed. The speech model (~500 MB) downloads once, on
+first use.
+
+On another platform? See [Quick start for developers](#quick-start-for-developers).
+
+## What's in the editor
+
+| | |
+|---|---|
+| **Search** | Find any word or phrase across the whole recording |
+| **Captions** | Edit, style and burn them in, or download SRT/VTT |
+| **Presets** | One-click Shorts, Landscape and Square settings |
+| **Cleanup** | Suggests cuts for silences and filler words; you approve each one |
+| **Checkpoints** | Save named versions and try another cut without losing this one |
+| **Projects** | Autosaved, so you can reopen recent work without transcribing again |
+| **Shortcuts** | Space to play, J/L to seek, `/` to search, Ctrl/Cmd+Z to undo; full list in the editor |
+
+<details>
+<summary><b>Good to know: formats, storage and backups</b></summary>
+
+- **Formats:** H.264/AAC MP4 previews most reliably. FFmpeg can still export some formats
+  that the preview can't play.
+- **Keep your original.** Previews and new exports need it. Back it up together with your
+  project folder, and don't swap it for different footage.
+- **Linked originals (desktop app):** link a video instead of copying it. If you move the
+  file, use **Relink original** to point to it again without retranscribing.
+- **Disk space:** rendering uses temporary files, including lossless audio, so leave some room.
+- **Where projects live:** `HI_LITE_DATA_DIR/projects/<id>/`. A recording from an older
+  version appears as **Previous recording**.
+- **Checkpoints:** up to 50 per project. They don't include your media, so they aren't a
+  full backup. Restoring one saves your current edit first.
+- **Suggested clips:** suggestions labeled **local heuristics** are made offline without AI.
+  You review every suggestion before it replaces your edit.
+- **Two windows open?** Conflicting saves never overwrite each other.
+- **Command line:** `python main.py video.mp4 --render-segments` renders every segment up front.
+
+</details>
 
 ## What leaves your machine
+
+Your video and audio are never uploaded, under any feature.
 
 | What you do | What goes over the network |
 |---|---|
@@ -112,40 +110,28 @@ arcade footage and runs it through the production cut/crop/caption exporter.
 | Auto-Generate with a **local model** | Nothing — scoring runs on your own machine |
 | Auto-Generate with an **API backend** | The transcript text of your video, sent to the provider **you** configured with your own key. With **Use audio peaks** on, lines near a loud moment carry a short `[LOUD 0.8]` mark; the audio itself is analysed on your machine and never sent |
 
-Your video and audio files are never uploaded, under any feature. Transcription happens
-on your own CPU/GPU via faster-whisper. The in-app AI Settings panel always shows which
-backend is active and what (if anything) it sends.
+**AI Settings** in the app always shows which backend is active and what it sends.
 
 ## Auto-Generate setup
 
-Auto-Generate needs an LLM to score your clips. Two supported ways to provide one — if
-neither is configured the button is disabled and everything else keeps working:
+Pick one. Without either, the button stays disabled and everything else still works.
 
-**Local model (nothing leaves your machine).** Run [Ollama](https://ollama.com) (or any
-server exposing OpenAI-compatible `/v1` routes, e.g. llama.cpp) and pull a small instruct
-model:
+**Option A: local model.** Nothing leaves your machine. Install [Ollama](https://ollama.com), then:
 
 ```bash
-ollama pull qwen2.5:7b-instruct   # current default; configurable in AI Settings
+ollama pull qwen2.5:7b-instruct
 ```
 
-Hi-Lite auto-detects a server at `127.0.0.1:11434` and prefers it over any API.
+Hi-Lite finds it automatically and prefers it over any API. Other servers with
+OpenAI-compatible `/v1` routes, such as llama.cpp, work too.
 
-**OpenAI-compatible API (your provider, your account, your terms).** Open **AI Settings**
-in the app, enter a base URL, model, and API key — works with OpenAI, OpenRouter,
-Together, a self-hosted gateway, or anything else speaking `/v1/chat/completions`. The key
-is stored on your machine in the app's data directory, never in the browser, and is only
-ever sent to the base URL you configured.
+**Option B: your own API key.** Open **AI Settings** and enter a base URL, model and key.
+OpenAI, OpenRouter, Together and anything else that speaks `/v1/chat/completions` will work.
+Your key is stored on your machine and only sent to the URL you entered.
 
-These two backends — a local model and an OpenAI-compatible API — are the ones Hi-Lite
-ships with built-in support for. 
-
-## Testing
-**Other providers** can be wired up for **development** or
-**educational** purposes; see ["Custom third-party providers" in
-CONTRIBUTING.md](CONTRIBUTING.md#custom-third-party-providers) for the walkthrough. You
-are responsible for complying with the terms of service of anything you integrate
-manually.
+Want to wire up something else for development or education? See
+[Custom third-party providers](CONTRIBUTING.md#custom-third-party-providers). You are
+responsible for complying with the terms of service of anything you integrate.
 
 ## Quick start for developers
 
@@ -162,7 +148,10 @@ Requires Python 3.12+, Node 20, and ffmpeg on PATH. A Docker dev environment is 
 available — see [CONTRIBUTING.md](CONTRIBUTING.md) for that, the Electron shell, and
 Windows packaging.
 
-## Configuration
+To see real exported output from synthetic footage, try the [export demo](demos/README.md).
+
+<details>
+<summary><b>Configuration (environment variables)</b></summary>
 
 | Env var | Default | Purpose |
 |---|---|---|
@@ -174,6 +163,8 @@ Windows packaging.
 | `HI_LITE_LLM_BASE_URL` / `HI_LITE_LLM_API_KEY` / `HI_LITE_LLM_MODEL` | OpenAI / — / `gpt-4o-mini` | API backend settings (also editable in-app) |
 | `HI_LITE_LLM_LOCAL_URL` / `HI_LITE_LLM_LOCAL_MODEL` | `http://127.0.0.1:11434` / `qwen2.5:7b-instruct` | Local backend settings |
 | `HI_LITE_AUDIO_PEAKS` | `1` | Use loud moments in the audio to steer Auto-Generate (`0` turns it off; also a checkbox in the app) |
+
+</details>
 
 ## Contributing
 
