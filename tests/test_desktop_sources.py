@@ -3,15 +3,17 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'backend'))
+
 from source_preview import (EXTERNAL_PREPARATION, MARKER, SOURCE_LOCK, digest, prepare_external_source,
                             publish_source, relink_external_source, resolve_source)
 from transcript_store import publish_transcript
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class ExternalSourceIdentity(unittest.TestCase):
@@ -132,7 +134,7 @@ class DesktopSourceAPI(unittest.TestCase):
         self.headers = {'X-Hi-Lite-Desktop-Token': 'test-private-desktop-token'}
 
     def load_backend(self, token):
-        spec = importlib.util.spec_from_file_location('desktop_backend', ROOT / 'web_interface.py')
+        spec = importlib.util.spec_from_file_location('desktop_backend', ROOT / 'backend' / 'web_interface.py')
         self.web = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, HI_LITE_DATA_DIR=self.temp.name, HI_LITE_DESKTOP_TOKEN=token):
             spec.loader.exec_module(self.web)

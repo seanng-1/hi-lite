@@ -2,7 +2,12 @@
 """Pure source-time edits, cleanup review, and whole-recording planning."""
 from copy import deepcopy
 import json
+from pathlib import Path
+import sys
 import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
 
 from edit_model import (accept_suggestion, apply_edit, candidate_groups,
                         cleanup_suggestions, initial_edits, validate_edits)

@@ -47,7 +47,7 @@ jobs:
       - name: API and manifest contracts
         env:
           HI_LITE_DATA_DIR: ${{ runner.temp }}/hi-lite-contracts
-        run: python verify-app-flow.py --contracts
+        run: python scripts/verify-app-flow.py --contracts
 
   web:
     name: Web UI tests

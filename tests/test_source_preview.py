@@ -4,14 +4,16 @@ import io
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'backend'))
+
 from source_preview import MARKER, publish_source
 from transcript_store import publish_transcript
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class SourcePreview(unittest.TestCase):
@@ -24,7 +26,7 @@ class SourcePreview(unittest.TestCase):
         self.seed('a' * 32, 'source.mp4', b'0123456789')
 
     def load_backend(self):
-        spec = importlib.util.spec_from_file_location('source_backend', ROOT / 'web_interface.py')
+        spec = importlib.util.spec_from_file_location('source_backend', ROOT / 'backend' / 'web_interface.py')
         self.web = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, HI_LITE_DATA_DIR=self.temp.name):
             spec.loader.exec_module(self.web)

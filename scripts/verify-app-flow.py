@@ -5,7 +5,7 @@ processing, check the exact endpoints the UI fetches, then die abruptly
 and let a follow-up check confirm backend.exe exited via the watchdog.
 
 Run on Windows against the staging dir produced by build-windows.sh:
-    python verify-app-flow.py
+    python scripts\\verify-app-flow.py
 The staging dir defaults to %USERPROFILE%\\hi-lite-build; override with
 HI_LITE_BUILD_DIR. Expects backend-dist\\backend.exe, bin\\ffmpeg.exe,
 bin\\ffprobe.exe, and a test.mp4 inside it."""
@@ -19,7 +19,7 @@ import urllib.request
 if "--contracts" in sys.argv:
     import unittest
     suite = unittest.defaultTestLoader.discover(
-        os.path.join(os.path.dirname(__file__), "tests"), pattern="test_manifest_contracts.py")
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests"), pattern="test_manifest_contracts.py")
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     sys.exit(0 if result.wasSuccessful() else 1)
 

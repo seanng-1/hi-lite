@@ -33,7 +33,7 @@ globalThis.fetch=async (url,options={})=>{
  const path=new URL(url,'http://localhost').pathname.replace('/api/projects/one/api','');
  const data=options.body?JSON.parse(options.body):undefined; requests.push({path,data});
  if(path==='/editor') { if(mode==='late') return new Promise(resolve=>lateResolve=()=>resolve(response({document:initial,captions:transcript,transcript}))); return response({document:initial,captions:transcript,transcript}); }
- if(path==='/edit-preview') {try {const out=execFileSync(process.env.PYTHON || 'python3',['-c','import json,sys;from edit_model import apply_edit;x=json.load(sys.stdin);print(json.dumps({"document":apply_edit(x["document"],x["action"])}))'],{input:JSON.stringify(data),encoding:'utf8',cwd:root});return new Response(out,{status:200});}catch(error){return response({message:'Invalid edit operation'},400);}}
+ if(path==='/edit-preview') {try {const out=execFileSync(process.env.PYTHON || 'python3',['-c','import json,sys;from edit_model import apply_edit;x=json.load(sys.stdin);print(json.dumps({"document":apply_edit(x["document"],x["action"])}))'],{input:JSON.stringify(data),encoding:'utf8',cwd:root+'backend'});return new Response(out,{status:200});}catch(error){return response({message:'Invalid edit operation'},400);}}
  if(path==='/candidates') return response({task_id:'candidates'});
  if(path==='/processing-status/candidates') return response({status:'complete',candidates});
  if(path==='/cleanup') return response({suggestions:[{id:'filler',type:'filler',start:1,end:1.5,text:'um',reason:'Review in context'}]});

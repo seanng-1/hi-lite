@@ -98,7 +98,10 @@ def data_dir() -> str:
     configured = os.environ.get("HI_LITE_DATA_DIR")
     if configured:
         return os.path.abspath(configured)
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if getattr(sys, "frozen", False):
+        return backend_dir  # unpacked bundle: there is no repo around it
+    return os.path.dirname(backend_dir)
 
 
 def config_path() -> str:

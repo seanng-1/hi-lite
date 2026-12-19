@@ -8,16 +8,20 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
 from model_based_processing import scoring
 
 
-ROOT = Path(__file__).resolve().parents[1]
 SEGMENTS = json.loads((ROOT / "tests/fixtures/segments.json").read_text())["segments"]
 SETTINGS = {
     "backend": "api", "base_url": "https://provider.invalid/v1",
@@ -161,7 +165,7 @@ class CacheConsumers(unittest.TestCase):
     def setUpClass(cls):
         cls.data = tempfile.TemporaryDirectory(prefix="hi-lite-a3b-")
         cls.addClassCleanup(cls.data.cleanup)
-        spec = importlib.util.spec_from_file_location("score_cache_backend", ROOT / "web_interface.py")
+        spec = importlib.util.spec_from_file_location("score_cache_backend", ROOT / "backend" / "web_interface.py")
         cls.web = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, {"HI_LITE_DATA_DIR": cls.data.name}):
             spec.loader.exec_module(cls.web)

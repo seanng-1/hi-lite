@@ -5,22 +5,24 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'backend'))
+
 from transcript_store import publish_transcript
 from source_preview import publish_source
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class EditorAPI(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        spec = importlib.util.spec_from_file_location('editor_test_backend', ROOT / 'web_interface.py')
+        spec = importlib.util.spec_from_file_location('editor_test_backend', ROOT / 'backend' / 'web_interface.py')
         self.backend = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, {'HI_LITE_DATA_DIR': self.temp.name}):
             spec.loader.exec_module(self.backend)

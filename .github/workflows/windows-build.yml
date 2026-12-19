@@ -28,7 +28,7 @@ jobs:
       - name: Install Python deps + PyInstaller
         # requirements-backend.txt, NOT requirements.txt: the full dev set
         # (torch, g4f, spacy, ...) would be bundled into backend.exe and
-        # balloon it to gigabytes. backend.spec also excludes them.
+        # balloon it to gigabytes. scripts/backend.spec also excludes them.
         run: |
           python -m pip install -U pip
           pip install -r requirements-backend.txt
@@ -51,7 +51,7 @@ jobs:
           echo "=== Checking web/dist before PyInstaller ==="
           ls -la web/dist/ 
           
-          pyinstaller --clean --distpath backend-dist backend.spec
+          pyinstaller --clean --distpath backend-dist scripts/backend.spec
           
           ls -la backend-dist
 

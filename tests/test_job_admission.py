@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from threading import Event, Thread
 import unittest
@@ -16,8 +17,9 @@ from uuid import UUID
 
 from werkzeug.datastructures import FileStorage
 
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
 BUSY = {
     "status": "error",
     "message": "Hi-Lite is busy processing another operation. Please wait for it to finish."
@@ -59,7 +61,7 @@ class JobAdmission(unittest.TestCase):
     def setUpClass(cls):
         cls.data = tempfile.TemporaryDirectory(prefix="hi-lite-a2-")
         cls.addClassCleanup(cls.data.cleanup)
-        spec = importlib.util.spec_from_file_location("admission_backend", ROOT / "web_interface.py")
+        spec = importlib.util.spec_from_file_location("admission_backend", ROOT / "backend" / "web_interface.py")
         cls.backend = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, {"HI_LITE_DATA_DIR": cls.data.name}):
             spec.loader.exec_module(cls.backend)

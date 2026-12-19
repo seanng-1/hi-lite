@@ -7,12 +7,16 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 import wave
 from unittest.mock import patch
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
 
 from model_based_processing import audio_peaks, moments, scoring
 

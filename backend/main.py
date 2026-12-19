@@ -150,7 +150,7 @@ def process_selection_file(selection_file_path, video_input_path=None, output_fo
         
         if not video_input_path:
             print("Could not find original video file.")
-            print("Please specify the video path: python main.py --create-reel <selection_file> --video <video_path>")
+            print("Please specify the video path: python backend/main.py --create-reel <selection_file> --video <video_path>")
             return
     
     print(f"Creating highlight reel from selection: {selection_file_path}")
@@ -188,7 +188,7 @@ if __name__ == "__main__":
     else:
         # Main processing
         if not args.video:
-            parser.error("a video file is required (usage: python main.py video.mp4)")
+            parser.error("a video file is required (usage: python backend/main.py video.mp4)")
         if not os.path.exists(args.video):
             print(f"Video file not found: {args.video}")
             print("Please provide a valid video file path.")

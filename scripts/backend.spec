@@ -1,4 +1,4 @@
-# PyInstaller spec for packaging Flask backend (entry: web_interface.py)
+# PyInstaller spec for packaging Flask backend (entry: backend/web_interface.py)
 # ONE-FILE mode: produces a single standalone .exe
 #
 # Build from a CLEAN venv containing only requirements-backend.txt, otherwise
@@ -6,13 +6,18 @@
 #
 #   python -m venv .venv-build
 #   .venv-build\Scripts\pip install -r requirements-backend.txt pyinstaller
-#   .venv-build\Scripts\pyinstaller --clean --onefile --name backend \
-#       --distpath backend-dist --workpath .pyi-build --specpath . backend.spec
+#   .venv-build\Scripts\pyinstaller --clean --distpath backend-dist \
+#       --workpath .pyi-build scripts/backend.spec
+#
+# Run it from the repo root; paths below are resolved from this file's location.
 
 from PyInstaller.utils.hooks import copy_metadata, collect_all
 import os
 
 block_cipher = None
+
+REPO = os.path.dirname(os.path.abspath(SPECPATH))
+BACKEND = os.path.join(REPO, 'backend')
 
 hiddenimports = [
     'flask', 'flask_cors', 'moviepy',
@@ -44,7 +49,7 @@ for pkg in ('faster_whisper', 'ctranslate2', 'onnxruntime', 'tokenizers', 'huggi
     hiddenimports += pkg_hidden
 
 # Add frontend files (built web UI served by Flask in production)
-web_dist_path = os.path.join('.', 'web', 'dist')
+web_dist_path = os.path.join(REPO, 'web', 'dist')
 if os.path.exists(web_dist_path):
     datas.append((web_dist_path, 'web/dist'))
     print(f"Bundling frontend from {os.path.abspath(web_dist_path)}")
@@ -52,8 +57,8 @@ else:
     raise SystemExit("web/dist NOT FOUND - run `npm run build` in web/ first")
 
 a = Analysis(
-    ['web_interface.py'],
-    pathex=[],
+    [os.path.join(BACKEND, 'web_interface.py')],
+    pathex=[BACKEND],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

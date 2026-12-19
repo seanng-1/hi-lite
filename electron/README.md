@@ -37,7 +37,7 @@ sudo apt install -y \
 
 - Terminal 1 (UI): `cd web && npm install && npm run dev` (Vite on :5173)
 - Terminal 2 (Electron): `cd electron && npm install && npm run dev`
-  (spawns `python3 ../web_interface.py` for the backend on :8000)
+  (spawns `python3 ../backend/web_interface.py` for the backend on :8000)
 
 ## Building the Windows app
 
@@ -47,7 +47,7 @@ After the one-time setup below, rebuilding is a single command from the
 repo root in WSL:
 
 ```bash
-./build-windows.sh
+./scripts/build-windows.sh
 ```
 
 That builds the web UI, syncs sources to `%USERPROFILE%\hi-lite-build`,
@@ -64,7 +64,7 @@ The script expects a staging dir at `%USERPROFILE%\hi-lite-build` with:
    `winget install --id Python.Python.3.12 --scope user`
    → `%USERPROFILE%\AppData\Local\Programs\Python\Python312\python.exe`
    (auto-detected; override via `HI_LITE_WIN_USER` / `HI_LITE_WIN_PYTHON`
-   env vars when running `build-windows.sh`)
+   env vars when running `scripts/build-windows.sh`)
 2. **Portable Node.js** unzipped to `hi-lite-build\node\`
    (node-v22.x-win-x64.zip from https://nodejs.org/dist/ — no installer)
 3. **ffmpeg binaries** at `hi-lite-build\bin\ffmpeg.exe` and `ffprobe.exe`

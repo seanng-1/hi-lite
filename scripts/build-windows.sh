@@ -5,11 +5,11 @@
 # through WSL interop. One-time machine setup is documented in electron/README.md;
 # after that, re-run this script whenever you change the app.
 #
-# Usage:  ./build-windows.sh
+# Usage:  ./scripts/build-windows.sh
 # Output: electron/release/Hi-Lite Setup <version>.exe (also copied to the Desktop)
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # Windows username is auto-detected; override with HI_LITE_WIN_USER if needed.
 WIN_USER="${HI_LITE_WIN_USER:-$( (cd /mnt/c && cmd.exe /c 'echo %USERNAME%' 2>/dev/null) | tr -d '\r' )}"
 [ -n "$WIN_USER" ] || { echo "ERROR: could not detect Windows username; set HI_LITE_WIN_USER" >&2; exit 1; }
@@ -25,12 +25,13 @@ echo "==> 1/5 Building web UI (Vite)"
 (cd "$REPO/web" && npm run build)
 
 echo "==> 2/5 Syncing sources to $BUILD_WIN"
-mkdir -p "$BUILD_WSL/web" "$BUILD_WSL/bin" "$BUILD_WSL/electron"
-cp "$REPO"/{web_interface,main,subtitle_serializer,transcript_store,source_preview,project_store,edit_model,editor_api,media_editor,desktop_sources,video_processor,transcription_client,local_transcriber,highlight_analyzer}.py \
-   "$REPO/backend.spec" "$REPO/requirements-backend.txt" "$REPO/verify-app-flow.py" "$BUILD_WSL/"
-rm -rf "$BUILD_WSL/model_based_processing"
-cp -r "$REPO/model_based_processing" "$BUILD_WSL/model_based_processing"
-rm -rf "$BUILD_WSL/model_based_processing/__pycache__"
+mkdir -p "$BUILD_WSL/web" "$BUILD_WSL/bin" "$BUILD_WSL/electron" "$BUILD_WSL/scripts"
+cp "$REPO/requirements-backend.txt" "$BUILD_WSL/"
+cp "$REPO/scripts"/{backend.spec,verify-app-flow.py} "$BUILD_WSL/scripts/"
+rm -rf "$BUILD_WSL/backend"
+mkdir -p "$BUILD_WSL/backend/model_based_processing"
+cp "$REPO/backend"/*.py "$BUILD_WSL/backend/"
+cp "$REPO/backend/model_based_processing"/*.py "$BUILD_WSL/backend/model_based_processing/"
 rm -rf "$BUILD_WSL/web/dist"
 cp -r "$REPO/web/dist" "$BUILD_WSL/web/dist"
 rm -rf "$BUILD_WSL/electron/src"
@@ -50,7 +51,7 @@ fi
 wincmd "cd /d $BUILD_WIN && .venv-build\\Scripts\\pip.exe install --quiet -r requirements-backend.txt pyinstaller"
 
 echo "==> 4/5 PyInstaller -> backend.exe"
-wincmd "cd /d $BUILD_WIN && .venv-build\\Scripts\\pyinstaller.exe --clean --distpath backend-dist --workpath .pyi-build backend.spec"
+wincmd "cd /d $BUILD_WIN && .venv-build\\Scripts\\pyinstaller.exe --clean --distpath backend-dist --workpath .pyi-build scripts\\backend.spec"
 
 echo "==> 5/5 Electron: npm ci + tsc + NSIS installer"
 NODE_PATH_WIN="$BUILD_WIN\\node"
