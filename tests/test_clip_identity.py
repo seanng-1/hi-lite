@@ -5,15 +5,18 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'backend'))
 
 from highlight_analyzer import save_segment_manifest
 from model_based_processing import scoring
 import video_processor
 
-ROOT = Path(__file__).resolve().parents[1]
 IDS = ['d9543b316f574230b92dcb5595529a39', 'aae4b0f11997452eba2c8d931d90164c',
        '3409b327d7b2425fbc095543968502cf']
 
@@ -22,7 +25,7 @@ class ClipIdentityExport(unittest.TestCase):
     def setUp(self):
         self.data = tempfile.TemporaryDirectory(prefix='hi-lite-clip-identity-')
         self.addCleanup(self.data.cleanup)
-        spec = importlib.util.spec_from_file_location('clip_identity_web', ROOT / 'web_interface.py')
+        spec = importlib.util.spec_from_file_location('clip_identity_web', ROOT / 'backend' / 'web_interface.py')
         self.web = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, {'HI_LITE_DATA_DIR': self.data.name}):
             spec.loader.exec_module(self.web)

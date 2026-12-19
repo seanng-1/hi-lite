@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'backend'))
 IDS = ['d9543b316f574230b92dcb5595529a39', 'aae4b0f11997452eba2c8d931d90164c',
        '3409b327d7b2425fbc095543968502cf']
 

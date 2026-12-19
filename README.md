@@ -95,7 +95,7 @@ On another platform? See [Quick start for developers](#quick-start-for-developer
 - **Suggested clips:** suggestions labeled **local heuristics** are made offline without AI.
   You review every suggestion before it replaces your edit.
 - **Two windows open?** Conflicting saves never overwrite each other.
-- **Command line:** `python main.py video.mp4 --render-segments` renders every segment up front.
+- **Command line:** `python backend/main.py video.mp4 --render-segments` renders every segment up front.
 
 </details>
 
@@ -136,9 +136,9 @@ responsible for complying with the terms of service of anything you integrate.
 ## Quick start for developers
 
 ```bash
-# Backend (Flask, :8000)
+# Backend (Flask, :8000), run from the repo root
 pip install -r requirements.txt
-python3 web_interface.py
+python3 backend/web_interface.py
 
 # Frontend (Vite, :5173 — proxies API calls to :8000)
 cd web && npm install && npm run dev

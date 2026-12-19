@@ -4,14 +4,16 @@ import io
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'backend'))
+
 from subtitle_serializer import serialize_subtitles, NoCaptions
 from transcript_store import publish_transcript, MARKER
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def cue(start=0, end=1, text='Hello'):
@@ -65,7 +67,7 @@ class Downloads(unittest.TestCase):
         self.load_backend()
 
     def load_backend(self):
-        spec = importlib.util.spec_from_file_location('subtitle_backend', ROOT / 'web_interface.py')
+        spec = importlib.util.spec_from_file_location('subtitle_backend', ROOT / 'backend' / 'web_interface.py')
         self.backend = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, HI_LITE_DATA_DIR=self.temp.name):
             spec.loader.exec_module(self.backend)

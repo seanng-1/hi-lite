@@ -2,7 +2,7 @@
 
 Hi-Lite itself is licensed under [GPL-3.0-or-later](LICENSE). The Windows installer
 (`Hi-Lite Setup X.Y.Z.exe`, built by `.github/workflows/windows-build.yml` or
-`build-windows.sh`) also contains the third-party software listed below. Each component
+`scripts/build-windows.sh`) also contains the third-party software listed below. Each component
 stays under its own licence; nothing here changes those licences.
 
 The list is grouped by where each component ends up in an installed copy:

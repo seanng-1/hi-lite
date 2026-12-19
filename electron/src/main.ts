@@ -50,8 +50,8 @@ function resolveBackendExecutable(): { cmd: string; args: string[] } {
     return { cmd: packagedBackendUnix, args: [] };
   }
 
-  // Dev: run python against repo root's web_interface.py
-  const script = path.resolve(process.cwd(), '..', 'web_interface.py');
+  // Dev: run python against backend/web_interface.py
+  const script = path.resolve(process.cwd(), '..', 'backend', 'web_interface.py');
   const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
   return { cmd: pythonCmd, args: [script] };
 }

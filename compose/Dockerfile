@@ -28,4 +28,4 @@ RUN cd web && npm install && chown -R 1000:1000 node_modules
 
 EXPOSE 8000 5173
 
-CMD ["/bin/sh", "-c", "(cd web && npm run dev) & exec python3 web_interface.py"]
+CMD ["/bin/sh", "-c", "(cd web && npm run dev) & exec python3 backend/web_interface.py"]

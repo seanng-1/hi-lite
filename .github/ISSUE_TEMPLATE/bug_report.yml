@@ -8,9 +8,9 @@ body:
       label: How are you running Hi-Lite?
       options:
         - Installed Windows app (from Releases)
-        - Dev servers (web_interface.py + npm run dev)
+        - Dev servers (backend/web_interface.py + npm run dev)
         - Docker (compose/)
-        - Pipeline CLI (main.py)
+        - Pipeline CLI (backend/main.py)
     validations:
       required: true
   - type: input

@@ -24,7 +24,7 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from media_editor import export_source_ranges, probe_source, remap_captions
 
 WIDTH, HEIGHT, FPS, DURATION = 1920, 1080, 24, 12

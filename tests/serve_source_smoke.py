@@ -16,7 +16,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'backend'))
 
 
 def main():
@@ -31,7 +31,7 @@ def main():
     transcript = Path(args.transcript).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='hi-lite-source-smoke-') as directory:
         os.environ['HI_LITE_DATA_DIR'] = directory
-        os.environ['PYTHONPATH'] = directory + os.pathsep + str(ROOT)
+        os.environ['PYTHONPATH'] = directory + os.pathsep + str(ROOT / 'backend')
         # Stub only recognition in the real pipeline child, without providers,
         # model downloads, or modifications to the supplied test recording.
         Path(directory, 'sitecustomize.py').write_text(
